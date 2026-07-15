@@ -23,7 +23,7 @@ window.PP = window.PP || {};
       ({ visao: renderVisao, sistema: renderSistema, partidos: renderPartidos,
          mapa: () => PP.mapa.init(), economia: renderEconomia,
          analise: () => PP.analise.init(), historia: renderHistoria,
-         fontes: renderFontes }[id] || (() => {}))();
+         fontes: renderFontes, governo: () => PP.governo.init() }[id] || (() => {}))();
     }
     window.scrollTo({ top: 0 });
   }

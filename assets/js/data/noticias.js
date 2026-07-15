@@ -52,7 +52,14 @@ PP.FONTES = [
   // --- Observatórios / academia ---
   { nome: "DataSenado", url: "https://www12.senado.leg.br/institucional/datasenado", tipo: "Observatório", desc: "Pesquisas de opinião do Senado sobre temas legislativos." },
   { nome: "CESOP/Unicamp", url: "https://www.cesop.unicamp.br", tipo: "Observatório", desc: "Acervo histórico de pesquisas de opinião pública." },
-  { nome: "Observatório do Legislativo (FGV)", url: "https://fgv.br", tipo: "Observatório", desc: "Análises acadêmicas sobre o Congresso e as instituições." }
+  { nome: "Observatório do Legislativo (FGV)", url: "https://fgv.br", tipo: "Observatório", desc: "Análises acadêmicas sobre o Congresso e as instituições." },
+  { nome: "FGV IBRE", url: "https://portalibre.fgv.br", tipo: "Observatório", desc: "Instituto Brasileiro de Economia: IGP, índices de confiança e Boletim Macro." },
+  { nome: "IPEA", url: "https://www.ipea.gov.br", tipo: "Observatório", desc: "Instituto de Pesquisa Econômica Aplicada: estudos sobre políticas públicas, Carta de Conjuntura e Atlas da Violência." },
+  { nome: "DIEESE", url: "https://www.dieese.org.br", tipo: "Observatório", desc: "Estatísticas de emprego, salários, custo de vida e negociações coletivas." },
+  { nome: "IFI — Instituição Fiscal Independente", url: "https://www12.senado.leg.br/ifi", tipo: "Observatório", desc: "Órgão do Senado que monitora as contas públicas e projeta cenários fiscais." },
+  { nome: "INESC", url: "https://inesc.org.br", tipo: "Observatório", desc: "Análise do orçamento público sob a ótica de direitos e políticas sociais." },
+  { nome: "Instituto Igarapé", url: "https://igarape.org.br", tipo: "Observatório", desc: "Segurança pública, clima e políticas digitais baseadas em evidências." },
+  { nome: "Pindograma / dados eleitorais acadêmicos (CEPESP-FGV)", url: "https://cepespdata.io", tipo: "Observatório", desc: "Bases eleitorais tratadas para pesquisa (CEPESP-FGV)." }
 ];
 
 PP.TIPOS_FONTE = ["Todos", "Imprensa", "Checagem", "Oficial", "Dados", "Observatório"];

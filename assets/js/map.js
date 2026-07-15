@@ -1,8 +1,10 @@
 /* ============================================================
    Mapa territorial do Brasil (coroplético por UF).
-   1º: tenta baixar a malha oficial do IBGE (API de malhas v3)
-       e renderiza o mapa geográfico real em SVG.
-   2º: sem rede, usa o cartograma de mosaico embutido (grid).
+   Dois modos:
+   · SVG — fronteiras geográficas reais embarcadas (funciona
+     offline; fonte @svg-maps/brazil, base Wikimedia Commons)
+   · Interativo — Leaflet + OpenStreetMap com a malha oficial
+     do IBGE sobreposta (estilo Google Maps: zoom, arrastar)
    ============================================================ */
 
 window.PP = window.PP || {};
@@ -11,7 +13,7 @@ PP.mapa = (function () {
   const IBGE_MALHA_URL =
     "https://servicodados.ibge.gov.br/api/v3/malhas/paises/BR?formato=application/vnd.geo+json&qualidade=minima&intrarregiao=UF";
 
-  // código IBGE → sigla da UF
+  // código IBGE → sigla da UF (para a malha do IBGE no modo interativo)
   const COD_UF = {
     11: "RO", 12: "AC", 13: "AM", 14: "RR", 15: "PA", 16: "AP", 17: "TO",
     21: "MA", 22: "PI", 23: "CE", 24: "RN", 25: "PB", 26: "PE", 27: "AL", 28: "SE", 29: "BA",
@@ -20,41 +22,13 @@ PP.mapa = (function () {
     50: "MS", 51: "MT", 52: "GO", 53: "DF"
   };
 
-  const W = 760, H = 720;
-  let geo = null;          // GeoJSON da malha (se carregou)
   let indicadorAtual = "lula2022";
   let ufSelecionada = null;
+  let modo = "svg";               // "svg" | "leaflet"
+  let leafletMap = null, leafletLayer = null, leafletGeo = null, leafletErro = false;
 
   const $ = (id) => document.getElementById(id);
   const porUF = () => Object.fromEntries(PP.ESTADOS.map((e) => [e.uf, e]));
-
-  /* ---------- projeção simples (equiretangular c/ correção de latitude) ---------- */
-  function projetor(features) {
-    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-    const k = Math.cos((-14 * Math.PI) / 180); // latitude média do Brasil
-    const cada = (coords, fn) => {
-      if (typeof coords[0] === "number") fn(coords);
-      else coords.forEach((c) => cada(c, fn));
-    };
-    features.forEach((f) => cada(f.geometry.coordinates, ([lon, lat]) => {
-      const x = lon * k, y = -lat;
-      if (x < minX) minX = x; if (x > maxX) maxX = x;
-      if (y < minY) minY = y; if (y > maxY) maxY = y;
-    }));
-    const s = Math.min((W - 20) / (maxX - minX), (H - 20) / (maxY - minY));
-    return ([lon, lat]) => [
-      10 + (lon * k - minX) * s,
-      10 + (-lat - minY) * s
-    ];
-  }
-
-  function geoParaPath(geometry, proj) {
-    const anel = (r) => r.map((pt, i) => (i ? "L" : "M") + proj(pt).map((v) => v.toFixed(1)).join(",")).join("") + "Z";
-    const poly = (p) => p.map(anel).join("");
-    return geometry.type === "Polygon" ? poly(geometry.coordinates)
-         : geometry.type === "MultiPolygon" ? geometry.coordinates.map(poly).join("")
-         : "";
-  }
 
   /* ---------- escala de cor ---------- */
   function escalaCor(indicador) {
@@ -95,38 +69,19 @@ PP.mapa = (function () {
   }
   function esconderTooltip() { $("map-tooltip").style.display = "none"; }
 
-  /* ---------- render ---------- */
-  function render() {
+  /* ---------- modo SVG: fronteiras reais embarcadas ---------- */
+  function renderSvg() {
     const wrap = $("map-svg-wrap");
-    const { cor, legenda } = escalaCor(indicadorAtual);
+    const { cor } = escalaCor(indicadorAtual);
     const dados = porUF();
-    let svg;
-
-    if (geo) {
-      const proj = projetor(geo.features);
-      const paths = geo.features.map((f) => {
-        const uf = COD_UF[String(f.properties.codarea).slice(0, 2)];
-        const e = dados[uf];
-        if (!e) return "";
-        return '<path class="uf-shape" data-uf="' + uf + '" d="' + geoParaPath(f.geometry, proj) +
-               '" fill="' + cor(e[indicadorAtual]) + '"><title>' + e.nome + "</title></path>";
-      }).join("");
-      svg = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Mapa do Brasil por UF">' + paths + "</svg>";
-    } else {
-      // cartograma de mosaico (fallback offline)
-      const T = 74, G = 6;
-      const tiles = PP.ESTADOS.map((e) => {
-        const [c, r] = e.grid;
-        const x = 20 + c * (T + G), y = 20 + r * (T + G);
-        return '<g class="uf-shape" data-uf="' + e.uf + '">' +
-          '<rect x="' + x + '" y="' + y + '" width="' + T + '" height="' + T +
-          '" rx="8" fill="' + cor(e[indicadorAtual]) + '"></rect>' +
-          '<text class="uf-tile-label" x="' + (x + 10) + '" y="' + (y + 24) + '">' + e.uf + "</text></g>";
-      }).join("");
-      svg = '<svg viewBox="0 0 600 660" role="img" aria-label="Cartograma do Brasil por UF">' + tiles + "</svg>" +
-            '<p style="font-size:11.5px;color:var(--text-muted)">Cartograma esquemático (malha geográfica do IBGE indisponível sem conexão).</p>';
-    }
-    wrap.innerHTML = svg;
+    const paths = Object.entries(PP.BR_SVG.paths).map(([uf, d]) => {
+      const e = dados[uf];
+      return '<path class="uf-shape" data-uf="' + uf + '" d="' + d +
+             '" fill="' + cor(e[indicadorAtual]) + '"><title>' + e.nome + "</title></path>";
+    }).join("");
+    wrap.innerHTML =
+      '<svg viewBox="' + PP.BR_SVG.viewBox + '" role="img" aria-label="Mapa do Brasil por unidade da federação">' +
+      paths + "</svg>";
 
     wrap.querySelectorAll(".uf-shape").forEach((el) => {
       const e = dados[el.dataset.uf];
@@ -134,12 +89,70 @@ PP.mapa = (function () {
       el.addEventListener("mouseleave", esconderTooltip);
       el.addEventListener("click", () => { ufSelecionada = e.uf; renderDetalhe(); });
     });
-
-    renderLegenda(legenda);
-    renderTabela();
-    renderDetalhe();
   }
 
+  /* ---------- modo interativo: Leaflet + OSM + malha IBGE ---------- */
+  function initLeaflet() {
+    if (leafletMap || typeof window.L === "undefined") return;
+    leafletMap = L.map("map-leaflet", { center: [-14.5, -53], zoom: 4, minZoom: 3, maxZoom: 12 });
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: '&copy; colaboradores do <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+    }).addTo(leafletMap);
+
+    fetch(IBGE_MALHA_URL)
+      .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then((gj) => { leafletGeo = gj; desenharCamadaLeaflet(); })
+      .catch(() => {
+        leafletErro = true;
+        $("map-leaflet-status").textContent =
+          "Não foi possível baixar a malha do IBGE — o mapa base continua navegável; use o modo SVG para o coroplético.";
+      });
+  }
+
+  function desenharCamadaLeaflet() {
+    if (!leafletMap || !leafletGeo) return;
+    const { cor } = escalaCor(indicadorAtual);
+    const meta = PP.INDICADORES_UF[indicadorAtual];
+    const dados = porUF();
+    if (leafletLayer) leafletLayer.remove();
+    leafletLayer = L.geoJSON(leafletGeo, {
+      style: (f) => {
+        const uf = COD_UF[String(f.properties.codarea).slice(0, 2)];
+        const e = dados[uf];
+        return { color: "#0d0d0d", weight: 1, fillColor: e ? cor(e[indicadorAtual]) : "#555", fillOpacity: 0.72 };
+      },
+      onEachFeature: (f, layer) => {
+        const uf = COD_UF[String(f.properties.codarea).slice(0, 2)];
+        const e = dados[uf];
+        if (!e) return;
+        layer.bindPopup(
+          "<b>" + e.nome + " (" + e.uf + ")</b><br>" +
+          meta.rotulo + ": <b>" + meta.fmt(e[indicadorAtual]) + "</b><br>" +
+          "Governador(a): " + e.governador + " (" + e.partidoGov + ")<br>" +
+          "Capital: " + e.capital + " · Região " + e.regiao);
+        layer.on("click", () => { ufSelecionada = e.uf; renderDetalhe(); });
+      }
+    }).addTo(leafletMap);
+    $("map-leaflet-status").textContent = "Malha oficial do IBGE sobreposta ao OpenStreetMap — clique num estado para o dossiê; role para dar zoom.";
+  }
+
+  function trocarModo(novo) {
+    modo = novo;
+    document.querySelectorAll("#map-modo .chip").forEach((c) =>
+      c.classList.toggle("active", c.dataset.modo === novo));
+    $("map-svg-card").style.display = novo === "svg" ? "block" : "none";
+    $("map-leaflet-card").style.display = novo === "leaflet" ? "block" : "none";
+    if (novo === "leaflet") {
+      if (typeof window.L === "undefined") {
+        $("map-leaflet-status").textContent = "Biblioteca Leaflet não carregada.";
+        return;
+      }
+      initLeaflet();
+      setTimeout(() => leafletMap && leafletMap.invalidateSize(), 60);
+    }
+  }
+
+  /* ---------- painel lateral ---------- */
   function renderLegenda(lg) {
     const el = $("map-legend");
     const meta = PP.INDICADORES_UF[indicadorAtual];
@@ -186,20 +199,27 @@ PP.mapa = (function () {
       "</tbody></table></div>";
   }
 
+  function renderTudo() {
+    const { legenda } = escalaCor(indicadorAtual);
+    renderSvg();
+    if (modo === "leaflet") desenharCamadaLeaflet();
+    renderLegenda(legenda);
+    renderTabela();
+    renderDetalhe();
+  }
+
   /* ---------- init ---------- */
   function init() {
     const sel = $("map-indicador");
     sel.innerHTML = Object.entries(PP.INDICADORES_UF)
       .map(([k, m]) => '<option value="' + k + '"' + (k === indicadorAtual ? " selected" : "") + ">" + m.rotulo + "</option>")
       .join("");
-    sel.addEventListener("change", () => { indicadorAtual = sel.value; render(); });
+    sel.addEventListener("change", () => { indicadorAtual = sel.value; renderTudo(); });
 
-    render(); // desenha já com o fallback
+    document.querySelectorAll("#map-modo .chip").forEach((c) =>
+      c.addEventListener("click", () => trocarModo(c.dataset.modo)));
 
-    fetch(IBGE_MALHA_URL)
-      .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
-      .then((gj) => { if (gj && gj.features && gj.features.length) { geo = gj; render(); } })
-      .catch(() => { /* mantém o cartograma */ });
+    renderTudo();
   }
 
   return { init };

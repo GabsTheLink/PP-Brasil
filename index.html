@@ -7,6 +7,7 @@
   <meta name="description" content="Plataforma analítica sobre o sistema político brasileiro: partidos, eleições, economia, história, mapa territorial e ferramentas de análise de dados.">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='0.9em' font-size='90'>🇧🇷</text></svg>">
   <link rel="stylesheet" href="assets/css/style.css">
+  <link rel="stylesheet" href="assets/vendor/leaflet/leaflet.css">
 </head>
 <body>
 <div class="shell">
@@ -20,6 +21,7 @@
     <nav class="rail-nav" aria-label="Módulos">
       <button data-tab="visao" class="active"><span class="icon">◉</span> Visão Geral</button>
       <button data-tab="sistema"><span class="icon">🏛</span> Sistema Político</button>
+      <button data-tab="governo"><span class="icon">🏢</span> Governo &amp; Dados</button>
       <button data-tab="partidos"><span class="icon">🚩</span> Partidos</button>
       <button data-tab="mapa"><span class="icon">🗺</span> Mapa Territorial</button>
       <button data-tab="economia"><span class="icon">📈</span> Economia</button>
@@ -93,18 +95,28 @@
     <section class="tab-section" id="tab-mapa">
       <div class="page-head">
         <h1>Mapa Territorial — Eleições &amp; Economia</h1>
-        <p>Coroplético das 27 UFs com a malha oficial do IBGE. Cruze dados eleitorais (2º turno de 2022) com indicadores econômicos e sociais; clique em um estado para o dossiê completo.</p>
+        <p>Coroplético das 27 UFs com as fronteiras geográficas reais do Brasil. Cruze dados eleitorais (2º turno de 2022) com indicadores econômicos e sociais; clique em um estado para o dossiê completo. O modo interativo sobrepõe a malha do IBGE ao OpenStreetMap, com zoom e navegação.</p>
       </div>
       <div class="filter-row">
         <div class="field">
           <label for="map-indicador">Indicador</label>
           <select id="map-indicador"></select>
         </div>
+        <div class="chip-row" id="map-modo" style="align-self:end">
+          <button class="chip active" data-modo="svg">🗺 Mapa (offline)</button>
+          <button class="chip" data-modo="leaflet">🌍 Interativo (OpenStreetMap)</button>
+        </div>
       </div>
       <div class="map-layout">
-        <div class="card">
-          <div id="map-svg-wrap"></div>
-          <div class="map-legend" id="map-legend"></div>
+        <div>
+          <div class="card" id="map-svg-card">
+            <div id="map-svg-wrap"></div>
+            <div class="map-legend" id="map-legend"></div>
+          </div>
+          <div class="card" id="map-leaflet-card" style="display:none">
+            <div id="map-leaflet" style="height:520px;border-radius:8px"></div>
+            <p class="note" id="map-leaflet-status">Carregando mapa interativo…</p>
+          </div>
         </div>
         <div>
           <div class="card" id="map-detail"></div>
@@ -147,6 +159,8 @@
         <button class="chip" data-tool="comparador">⚖️ Comparador de estados</button>
         <button class="chip" data-tool="dispersao">📐 Correlação &amp; dispersão</button>
         <button class="chip" data-tool="simulador">🎛 Simulador de políticas</button>
+        <button class="chip" data-tool="ranking">🏆 Ranking de estados</button>
+        <button class="chip" data-tool="matriz">🔢 Matriz de correlação</button>
       </div>
 
       <div class="analysis-pane" id="pane-construtor">
@@ -162,7 +176,7 @@
               </select>
             </div>
           </div>
-          <p class="note">Indicadores com unidades diferentes são desenhados em gráficos separados (nunca dois eixos numa mesma área — evita leituras enganosas).</p>
+          <p class="note">Indicadores com unidades diferentes são desenhados em gráficos separados (nunca dois eixos numa mesma área — evita leituras enganosas). <button class="btn small" id="cb-csv" style="margin-left:8px">⬇ Exportar CSV</button></p>
         </div>
         <div class="grid cols-2" id="cb-charts" style="margin-top:14px"></div>
       </div>
@@ -174,7 +188,7 @@
             <div class="field"><label for="cmp-b">Estado B</label><select id="cmp-b"></select></div>
           </div>
           <div class="chart-box tall"><canvas id="cmp-chart"></canvas></div>
-          <p class="note">Barras normalizadas: 100% = maior valor observado entre as 27 UFs em cada indicador. Passe o mouse para ver os valores absolutos.</p>
+          <p class="note">Barras normalizadas: 100% = maior valor observado entre as 27 UFs em cada indicador. Passe o mouse para ver os valores absolutos. <button class="btn small" id="cmp-csv" style="margin-left:8px">⬇ Exportar CSV</button></p>
         </div>
         <div class="card" style="margin-top:14px"><h3>Valores absolutos</h3><div id="cmp-table"></div></div>
       </div>
@@ -208,6 +222,60 @@
           <p class="note" id="sim-ref"></p>
         </div>
       </div>
+      <div class="analysis-pane" id="pane-ranking" style="display:none">
+        <div class="card">
+          <div class="filter-row">
+            <div class="field"><label for="rk-indicador">Indicador</label><select id="rk-indicador"></select></div>
+            <div class="field"><label for="rk-regiao">Região</label><select id="rk-regiao"></select></div>
+            <div class="field"><label for="rk-ordem">Ordem</label>
+              <select id="rk-ordem"><option value="desc" selected>Maiores primeiro</option><option value="asc">Menores primeiro</option></select></div>
+            <div class="field"><label for="rk-topn">Exibir</label>
+              <select id="rk-topn"><option value="5">Top 5</option><option value="10" selected>Top 10</option><option value="27">Todas as UFs</option></select></div>
+            <button class="btn small" id="rk-csv">⬇ Exportar CSV</button>
+          </div>
+          <div class="chart-box tall"><canvas id="rk-chart"></canvas></div>
+          <div class="result-callout" id="rk-media"></div>
+        </div>
+      </div>
+
+      <div class="analysis-pane" id="pane-matriz" style="display:none">
+        <div class="card">
+          <h3>Matriz de correlação (Pearson) — indicadores das 27 UFs</h3>
+          <p class="subtitle">Vermelho = correlação positiva · Azul = negativa · Clique numa célula para abrir a dispersão correspondente</p>
+          <div id="mx-tabela"></div>
+          <p class="note">Correlações calculadas sobre o corte transversal das 27 unidades federativas (snapshot). Correlação não implica causalidade.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ GOVERNO & DADOS ============ -->
+    <section class="tab-section" id="tab-governo">
+      <div class="page-head">
+        <h1>Governo &amp; Dados Oficiais</h1>
+        <p>Quem ocupa o poder agora — Executivo, Legislativo e Judiciário — e os conectores diretos aos sistemas oficiais: gastos, emendas parlamentares, cota parlamentar, contas de campanha e estatísticas.</p>
+      </div>
+      <div class="grid cols-2">
+        <div class="card" id="gov-executivo"></div>
+        <div>
+          <div class="card" id="gov-legislativo" style="margin-bottom:14px"></div>
+          <div class="card" id="gov-judiciario"></div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:20px">
+        <h3>🔌 Conector ao vivo — Parlamentares e despesas (API da Câmara)</h3>
+        <p class="subtitle">Busque qualquer deputado federal em exercício e veja os lançamentos recentes da cota parlamentar, direto da API oficial de Dados Abertos.</p>
+        <div class="filter-row">
+          <div class="field"><label for="dep-busca">Nome</label><input type="search" id="dep-busca" placeholder="ex.: Arthur, Gleisi, Nikolas…"></div>
+          <div class="field"><label for="dep-uf">UF</label><select id="dep-uf"></select></div>
+          <button class="btn primary" id="dep-buscar">Buscar</button>
+        </div>
+        <div id="dep-lista"></div>
+        <div class="card" id="dep-despesas" style="display:none;margin-top:14px;background:var(--surface-2)"></div>
+      </div>
+
+      <div class="page-head" style="margin-top:26px"><h1 style="font-size:18px">Conectores oficiais de transparência</h1></div>
+      <div id="gov-conectores"></div>
     </section>
 
     <!-- ============ HISTÓRIA ============ -->
@@ -247,9 +315,12 @@
 <!-- tooltip do mapa -->
 <div class="map-tooltip" id="map-tooltip"></div>
 
-<!-- Chart.js embarcado (v4.4.3, UMD) — funciona offline -->
+<!-- Bibliotecas embarcadas (funcionam offline) -->
 <script src="assets/vendor/chart.umd.min.js"></script>
+<script src="assets/vendor/leaflet/leaflet.js"></script>
 
+<script src="assets/js/data/br-svg.js"></script>
+<script src="assets/js/data/governo.js"></script>
 <script src="assets/js/data/estados.js"></script>
 <script src="assets/js/data/partidos.js"></script>
 <script src="assets/js/data/economia.js"></script>
@@ -259,6 +330,7 @@
 <script src="assets/js/charts.js"></script>
 <script src="assets/js/map.js"></script>
 <script src="assets/js/analysis.js"></script>
+<script src="assets/js/governo.js"></script>
 <script src="assets/js/app.js"></script>
 </body>
 </html>

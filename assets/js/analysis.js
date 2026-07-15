@@ -241,6 +241,90 @@ PP.analise = (function () {
       " Este é um modelo linear didático de ordem de grandeza — não substitui avaliação de impacto (RCTs, diff-in-diff) nem os modelos estruturais do BCB/IPEA.";
   }
 
+  /* =============== 5. Ranking de estados =============== */
+  function initRanking() {
+    $("rk-indicador").innerHTML = Object.entries(PP.INDICADORES_UF)
+      .map(([k, m]) => '<option value="' + k + '">' + m.rotulo + "</option>").join("");
+    $("rk-indicador").value = "idh";
+    $("rk-regiao").innerHTML = ["Todas", ...PP.REGIOES].map((r) => "<option>" + r + "</option>").join("");
+    ["rk-indicador", "rk-regiao", "rk-ordem", "rk-topn"].forEach((id) =>
+      $(id).addEventListener("change", renderRanking));
+    $("rk-csv").addEventListener("click", exportarRanking);
+    renderRanking();
+  }
+
+  function dadosRanking() {
+    const k = $("rk-indicador").value;
+    const regiao = $("rk-regiao").value;
+    const asc = $("rk-ordem").value === "asc";
+    const n = parseInt($("rk-topn").value, 10);
+    let lista = PP.ESTADOS.filter((e) => regiao === "Todas" || e.regiao === regiao);
+    lista = lista.sort((a, b) => (asc ? a[k] - b[k] : b[k] - a[k])).slice(0, n);
+    return { k, lista };
+  }
+
+  function renderRanking() {
+    const { k, lista } = dadosRanking();
+    const m = PP.INDICADORES_UF[k];
+    PP.desenhar("rk-chart", {
+      type: "bar",
+      data: {
+        labels: lista.map((e) => e.nome),
+        datasets: [{ label: m.rotulo, data: lista.map((e) => e[k]), backgroundColor: PP.PALETA[0] }]
+      },
+      options: {
+        indexAxis: "y", maintainAspectRatio: false,
+        plugins: { legend: { display: false },
+          tooltip: { callbacks: { label: (c) => m.fmt(lista[c.dataIndex][k]) +
+            " · Gov.: " + lista[c.dataIndex].governador + " (" + lista[c.dataIndex].partidoGov + ")" } } },
+        scales: {
+          x: { grid: { color: PP.TEMA.grid }, border: { display: false }, ticks: { color: PP.TEMA.muted } },
+          y: { grid: { display: false }, border: { color: PP.TEMA.baseline },
+               ticks: { color: PP.TEMA.ink2, autoSkip: false, font: { size: 11 } } }
+        }
+      }
+    });
+    $("rk-media").innerHTML = "Média do recorte: <b>" +
+      m.fmt(PP.stats.media(lista.map((e) => e[k]))) + "</b> · Desvio-padrão: <b>" +
+      m.fmt(PP.stats.desvio(lista.map((e) => e[k]))) + "</b>";
+  }
+
+  function exportarRanking() {
+    const { k, lista } = dadosRanking();
+    const m = PP.INDICADORES_UF[k];
+    PP.baixarCSV("ranking-" + k + ".csv",
+      [["UF", "Estado", "Região", m.rotulo, "Governador(a)", "Partido"],
+       ...lista.map((e) => [e.uf, e.nome, e.regiao, e[k], e.governador, e.partidoGov])]);
+  }
+
+  /* =============== 6. Matriz de correlação =============== */
+  function renderMatriz() {
+    const ks = Object.keys(PP.INDICADORES_UF);
+    const corCel = (r) => r >= 0
+      ? PP.lerpCor("#383835", "#e66767", Math.min(Math.abs(r), 1))
+      : PP.lerpCor("#383835", "#3987e5", Math.min(Math.abs(r), 1));
+    const cab = "<tr><th></th>" + ks.map((k) =>
+      '<th title="' + PP.INDICADORES_UF[k].rotulo + '">' + k + "</th>").join("") + "</tr>";
+    const linhas = ks.map((ky) => "<tr><td title='" + PP.INDICADORES_UF[ky].rotulo + "'>" + ky + "</td>" +
+      ks.map((kx) => {
+        if (kx === ky) return '<td class="num" style="color:var(--text-muted)">1</td>';
+        const r = PP.stats.pearson(PP.ESTADOS.map((e) => e[kx]), PP.ESTADOS.map((e) => e[ky]));
+        return '<td class="num mx-cel" data-x="' + kx + '" data-y="' + ky +
+          '" style="background:' + corCel(r) + '33;color:var(--text-primary);cursor:pointer" title="' +
+          PP.INDICADORES_UF[kx].rotulo + " × " + PP.INDICADORES_UF[ky].rotulo + '">' +
+          r.toFixed(2).replace(".", ",") + "</td>";
+      }).join("") + "</tr>").join("");
+    $("mx-tabela").innerHTML =
+      '<div class="table-wrap"><table class="data" style="text-align:center">' + cab + linhas + "</table></div>";
+    $("mx-tabela").querySelectorAll(".mx-cel").forEach((td) =>
+      td.addEventListener("click", () => {
+        $("disp-x").value = td.dataset.x;
+        $("disp-y").value = td.dataset.y;
+        renderDispersao();
+        trocar("dispersao");
+      }));
+  }
+
   /* =============== navegação entre ferramentas =============== */
   function trocar(nova) {
     ferramenta = nova;
@@ -257,6 +341,22 @@ PP.analise = (function () {
     initComparador();
     initDispersao();
     initSimulador();
+    initRanking();
+    renderMatriz();
+    $("cmp-csv").addEventListener("click", () => {
+      const a = PP.ESTADOS.find((e) => e.uf === $("cmp-a").value);
+      const b = PP.ESTADOS.find((e) => e.uf === $("cmp-b").value);
+      PP.baixarCSV("comparacao-" + a.uf + "-" + b.uf + ".csv",
+        [["Indicador", a.nome, b.nome],
+         ...Object.entries(PP.INDICADORES_UF).map(([k, m]) => [m.rotulo, a[k], b[k]])]);
+    });
+    $("cb-csv").addEventListener("click", () => {
+      const ks = [...selecionados];
+      if (!ks.length) return;
+      PP.baixarCSV("series-nacionais.csv",
+        [["Ano", ...ks.map((k) => PP.INDICADORES_ECO[k].rotulo)],
+         ...PP.ECONOMIA.anos.map((ano, i) => [ano, ...ks.map((k) => PP.ECONOMIA[k][i] ?? "")])]);
+    });
     trocar("construtor");
   }
 

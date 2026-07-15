@@ -133,6 +133,21 @@ PP.stats = {
   }
 };
 
+/** Gera e baixa um CSV (separador ';', padrão pt-BR/Excel). */
+PP.baixarCSV = function (nomeArquivo, linhas) {
+  const esc = (c) => {
+    const s = String(c ?? "");
+    return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  };
+  const csv = "﻿" + linhas.map((l) => l.map(esc).join(";")).join("\r\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = nomeArquivo;
+  a.click();
+  URL.revokeObjectURL(a.href);
+};
+
 /* Interpolação linear entre cores hex (para rampas do mapa). */
 PP.lerpCor = function (c1, c2, t) {
   const p = (c) => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
