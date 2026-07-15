@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PP-Brasil — Plataforma de Inteligência Política</title>
+  <meta name="description" content="Plataforma analítica sobre o sistema político brasileiro: partidos, eleições, economia, história, mapa territorial e ferramentas de análise de dados.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='0.9em' font-size='90'>🇧🇷</text></svg>">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+<div class="shell">
+
+  <!-- ===================== trilho de navegação ===================== -->
+  <aside class="rail">
+    <div class="rail-brand">
+      <div class="logo">PP·<span>BRASIL</span></div>
+      <div class="tagline">Plataforma de Inteligência Política</div>
+    </div>
+    <nav class="rail-nav" aria-label="Módulos">
+      <button data-tab="visao" class="active"><span class="icon">◉</span> Visão Geral</button>
+      <button data-tab="sistema"><span class="icon">🏛</span> Sistema Político</button>
+      <button data-tab="partidos"><span class="icon">🚩</span> Partidos</button>
+      <button data-tab="mapa"><span class="icon">🗺</span> Mapa Territorial</button>
+      <button data-tab="economia"><span class="icon">📈</span> Economia</button>
+      <button data-tab="analise"><span class="icon">🧮</span> Análise de Dados</button>
+      <button data-tab="historia"><span class="icon">📜</span> História</button>
+      <button data-tab="fontes"><span class="icon">📰</span> Notícias &amp; Fontes</button>
+    </nav>
+    <div class="rail-foot">
+      Dados: IBGE · TSE · BCB · IPEA<br>
+      Snapshot 2024–2025 + APIs ao vivo
+    </div>
+  </aside>
+
+  <!-- ===================== conteúdo ===================== -->
+  <main class="main">
+
+    <!-- ============ VISÃO GERAL ============ -->
+    <section class="tab-section active" id="tab-visao">
+      <div class="page-head">
+        <h1>Visão Geral do Sistema Político Brasileiro</h1>
+        <p>Painel-síntese: instituições, forças partidárias e conjuntura macroeconômica. Navegue pelos módulos à esquerda para aprofundar cada dimensão.</p>
+      </div>
+      <div class="grid cols-4" id="visao-tiles"></div>
+      <div class="grid cols-2" style="margin-top:14px">
+        <div class="card">
+          <h3>Economia sob cada governo — PIB × Inflação (2003–2024)</h3>
+          <p class="subtitle">Crescimento real do PIB e IPCA acumulado, % ao ano · IBGE</p>
+          <div class="chart-box"><canvas id="visao-chart-eco"></canvas></div>
+        </div>
+        <div class="card">
+          <h3>Câmara dos Deputados — cadeiras eleitas em 2022</h3>
+          <p class="subtitle">513 cadeiras · cores oficiais de cada partido · TSE</p>
+          <div class="chart-box tall"><canvas id="visao-chart-camara"></canvas></div>
+          <p class="note" id="visao-camara-nota"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ SISTEMA POLÍTICO ============ -->
+    <section class="tab-section" id="tab-sistema">
+      <div class="page-head">
+        <h1>Sistema Político Nacional</h1>
+        <p>Como o poder se organiza no Brasil: os Três Poderes, as funções essenciais à Justiça, as regras eleitorais e o federalismo de três níveis.</p>
+      </div>
+      <div class="grid cols-2" id="sistema-poderes"></div>
+      <div class="page-head" style="margin-top:26px"><h1 style="font-size:18px">Regras do jogo eleitoral</h1></div>
+      <div class="grid cols-2" id="sistema-eleitoral"></div>
+      <div class="card" style="margin-top:14px">
+        <h3>Federações partidárias vigentes</h3>
+        <div id="sistema-federacoes"></div>
+      </div>
+    </section>
+
+    <!-- ============ PARTIDOS ============ -->
+    <section class="tab-section" id="tab-partidos">
+      <div class="page-head">
+        <h1>Partidos Políticos</h1>
+        <p>Os partidos registrados no TSE, ordenados por bancada na Câmara. Clique em um partido para a ficha completa: origem, trajetória, bandeiras, dirigentes e links para site oficial, estatuto e registro no TSE.</p>
+      </div>
+      <div class="filter-row">
+        <div class="field">
+          <label for="partidos-busca">Buscar</label>
+          <input type="search" id="partidos-busca" placeholder="sigla, nome ou ideologia…">
+        </div>
+        <div class="chip-row" id="partidos-chips" style="align-self:end"></div>
+      </div>
+      <div class="party-grid" id="partidos-grid"></div>
+    </section>
+
+    <!-- ============ MAPA ============ -->
+    <section class="tab-section" id="tab-mapa">
+      <div class="page-head">
+        <h1>Mapa Territorial — Eleições &amp; Economia</h1>
+        <p>Coroplético das 27 UFs com a malha oficial do IBGE. Cruze dados eleitorais (2º turno de 2022) com indicadores econômicos e sociais; clique em um estado para o dossiê completo.</p>
+      </div>
+      <div class="filter-row">
+        <div class="field">
+          <label for="map-indicador">Indicador</label>
+          <select id="map-indicador"></select>
+        </div>
+      </div>
+      <div class="map-layout">
+        <div class="card">
+          <div id="map-svg-wrap"></div>
+          <div class="map-legend" id="map-legend"></div>
+        </div>
+        <div>
+          <div class="card" id="map-detail"></div>
+          <div class="card" id="map-table" style="margin-top:14px"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ ECONOMIA ============ -->
+    <section class="tab-section" id="tab-economia">
+      <div class="page-head">
+        <h1>Painel Econômico</h1>
+        <p>Séries macroeconômicas de 2003 a 2024 (IBGE, Banco Central, Tesouro) e indicadores em tempo real consultados na API SGS do Banco Central.</p>
+      </div>
+      <div class="grid cols-4" id="eco-tiles"></div>
+      <div style="margin-top:14px" id="eco-live"></div>
+      <div class="grid cols-2" style="margin-top:14px">
+        <div class="card"><h3>Crescimento real do PIB (%)</h3><div class="chart-box"><canvas id="eco-pib"></canvas></div></div>
+        <div class="card"><h3>Inflação (IPCA) × Taxa Selic</h3><div class="chart-box"><canvas id="eco-juros"></canvas></div></div>
+        <div class="card"><h3>Câmbio — R$/US$ (dezembro)</h3><div class="chart-box"><canvas id="eco-cambio"></canvas></div></div>
+        <div class="card"><h3>Taxa de desocupação (PNAD Contínua)</h3><div class="chart-box"><canvas id="eco-desemprego"></canvas></div></div>
+        <div class="card"><h3>Dívida bruta do governo geral (% PIB)</h3><div class="chart-box"><canvas id="eco-divida"></canvas></div></div>
+        <div class="card"><h3>Salário mínimo nominal (R$)</h3><div class="chart-box"><canvas id="eco-salario"></canvas></div></div>
+      </div>
+      <div class="card" style="margin-top:14px">
+        <h3>Média dos indicadores por governo</h3>
+        <div id="eco-governos"></div>
+        <p class="note">Médias simples dos anos-calendário de cada mandato; 2016 é contado em Dilma e Temer. Séries aproximadas — consulte IBGE/BCB para valores oficiais.</p>
+      </div>
+    </section>
+
+    <!-- ============ ANÁLISE ============ -->
+    <section class="tab-section" id="tab-analise">
+      <div class="page-head">
+        <h1>Análise de Dados</h1>
+        <p>Ferramentas interativas: construa gráficos com as séries nacionais, compare estados, meça correlações entre indicadores e simule o impacto de políticas públicas sobre a população.</p>
+      </div>
+      <div class="analysis-tabs chip-row" id="analysis-tabs">
+        <button class="chip active" data-tool="construtor">📊 Construtor de gráficos</button>
+        <button class="chip" data-tool="comparador">⚖️ Comparador de estados</button>
+        <button class="chip" data-tool="dispersao">📐 Correlação &amp; dispersão</button>
+        <button class="chip" data-tool="simulador">🎛 Simulador de políticas</button>
+      </div>
+
+      <div class="analysis-pane" id="pane-construtor">
+        <div class="card">
+          <h3>Indicadores (séries 2003–2024)</h3>
+          <div class="chip-row" id="cb-indicadores" style="margin-bottom:10px"></div>
+          <div class="filter-row">
+            <div class="field">
+              <label for="cb-tipo">Tipo de gráfico</label>
+              <select id="cb-tipo">
+                <option value="line" selected>Linhas</option>
+                <option value="bar">Barras</option>
+              </select>
+            </div>
+          </div>
+          <p class="note">Indicadores com unidades diferentes são desenhados em gráficos separados (nunca dois eixos numa mesma área — evita leituras enganosas).</p>
+        </div>
+        <div class="grid cols-2" id="cb-charts" style="margin-top:14px"></div>
+      </div>
+
+      <div class="analysis-pane" id="pane-comparador" style="display:none">
+        <div class="card">
+          <div class="filter-row">
+            <div class="field"><label for="cmp-a">Estado A</label><select id="cmp-a"></select></div>
+            <div class="field"><label for="cmp-b">Estado B</label><select id="cmp-b"></select></div>
+          </div>
+          <div class="chart-box tall"><canvas id="cmp-chart"></canvas></div>
+          <p class="note">Barras normalizadas: 100% = maior valor observado entre as 27 UFs em cada indicador. Passe o mouse para ver os valores absolutos.</p>
+        </div>
+        <div class="card" style="margin-top:14px"><h3>Valores absolutos</h3><div id="cmp-table"></div></div>
+      </div>
+
+      <div class="analysis-pane" id="pane-dispersao" style="display:none">
+        <div class="card">
+          <div class="filter-row">
+            <div class="field"><label for="disp-x">Eixo X</label><select id="disp-x"></select></div>
+            <div class="field"><label for="disp-y">Eixo Y</label><select id="disp-y"></select></div>
+          </div>
+          <div class="chart-box tall"><canvas id="disp-chart"></canvas></div>
+          <div class="result-callout" id="disp-result"></div>
+        </div>
+      </div>
+
+      <div class="analysis-pane" id="pane-simulador" style="display:none">
+        <div class="card">
+          <div class="filter-row">
+            <div class="field">
+              <label for="sim-modelo">Política pública</label>
+              <select id="sim-modelo" style="min-width:340px"></select>
+            </div>
+          </div>
+          <p id="sim-desc" style="color:var(--text-secondary);font-size:14px;margin-bottom:14px"></p>
+          <p id="sim-param" style="font-weight:600;margin-bottom:6px"></p>
+          <input type="range" id="sim-slider">
+          <div class="table-wrap" style="margin-top:14px">
+            <table class="data"><thead><tr><th>Efeito estimado</th><th class="num">Magnitude</th></tr></thead>
+            <tbody id="sim-efeitos"></tbody></table>
+          </div>
+          <p class="note" id="sim-ref"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ HISTÓRIA ============ -->
+    <section class="tab-section" id="tab-historia">
+      <div class="page-head">
+        <h1>História Política do Brasil</h1>
+        <p>Da Colônia à Nova República: os seis grandes ciclos do poder no Brasil, seus eventos decisivos e os presidentes desde a redemocratização.</p>
+      </div>
+      <div id="historia-eras"></div>
+      <div class="card">
+        <h3>Presidentes da Nova República (1985–)</h3>
+        <div id="historia-presidentes"></div>
+      </div>
+    </section>
+
+    <!-- ============ FONTES ============ -->
+    <section class="tab-section" id="tab-fontes">
+      <div class="page-head">
+        <h1>Notícias &amp; Fontes de Dados</h1>
+        <p>Diretório curado: imprensa especializada em política, agências de checagem, canais oficiais dos Três Poderes e portais de dados abertos para pesquisa própria.</p>
+      </div>
+      <div class="chip-row" id="fontes-chips" style="margin-bottom:14px"></div>
+      <div class="grid cols-3" id="fontes-grid"></div>
+    </section>
+
+  </main>
+</div>
+
+<!-- modal de detalhe do partido -->
+<div class="modal-backdrop" id="modal-backdrop">
+  <div class="modal" role="dialog" aria-modal="true">
+    <button class="close" id="modal-close" aria-label="Fechar">✕</button>
+    <div id="modal-body"></div>
+  </div>
+</div>
+
+<!-- tooltip do mapa -->
+<div class="map-tooltip" id="map-tooltip"></div>
+
+<!-- Chart.js embarcado (v4.4.3, UMD) — funciona offline -->
+<script src="assets/vendor/chart.umd.min.js"></script>
+
+<script src="assets/js/data/estados.js"></script>
+<script src="assets/js/data/partidos.js"></script>
+<script src="assets/js/data/economia.js"></script>
+<script src="assets/js/data/historia.js"></script>
+<script src="assets/js/data/noticias.js"></script>
+<script src="assets/js/data/sistema.js"></script>
+<script src="assets/js/charts.js"></script>
+<script src="assets/js/map.js"></script>
+<script src="assets/js/analysis.js"></script>
+<script src="assets/js/app.js"></script>
+</body>
+</html>
