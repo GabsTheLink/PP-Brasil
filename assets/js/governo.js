@@ -131,6 +131,108 @@ PP.governo = (function () {
       });
   }
 
+  /* ---------------- conector ao vivo: votações nominais ---------------- */
+  function listarVotacoes() {
+    const alvo = $("vot-lista");
+    alvo.innerHTML = '<p style="color:var(--text-muted);font-size:13px">Buscando votações recentes do Plenário…</p>';
+    fetch(PP.CAMARA_API + "/votacoes?siglaOrgao=PLEN&ordem=DESC&ordenarPor=dataHoraRegistro&itens=12",
+      { headers: { Accept: "application/json" } })
+      .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then((j) => {
+        if (!j.dados.length) { alvo.innerHTML = '<p style="color:var(--text-muted)">Nenhuma votação recente encontrada.</p>'; return; }
+        alvo.innerHTML = '<div class="table-wrap"><table class="data"><thead><tr><th>Data</th><th>Votação</th></tr></thead><tbody>' +
+          j.dados.map((v) => {
+            const desc = (v.descricao || v.proposicaoObjeto || "Votação " + v.id).slice(0, 160);
+            return '<tr class="vot-row" data-id="' + v.id + '" data-desc="' + desc.replace(/"/g, "&quot;") +
+              '" style="cursor:pointer"><td>' + (v.dataHoraRegistro || "").slice(0, 10).split("-").reverse().join("/") +
+              '</td><td style="white-space:normal">' + desc + "</td></tr>";
+          }).join("") + "</tbody></table></div>" +
+          '<p class="note">Clique numa votação para o placar por partido (quando a votação foi nominal).</p>';
+        alvo.querySelectorAll(".vot-row").forEach((tr) =>
+          tr.addEventListener("click", () => carregarVotos(tr.dataset.id, tr.dataset.desc)));
+      })
+      .catch(() => {
+        alvo.innerHTML = '<p style="color:var(--text-muted);font-size:13px">Sem conexão com a API da Câmara — ' +
+          'as votações ao vivo exigem internet. Acompanhe também em ' +
+          '<a href="https://www.camara.leg.br/votacoes" target="_blank" rel="noopener">camara.leg.br/votacoes ↗</a></p>';
+      });
+  }
+
+  async function carregarVotos(id, desc) {
+    const alvo = $("vot-resultado");
+    alvo.style.display = "block";
+    alvo.innerHTML = '<h3>Placar por partido</h3><p style="color:var(--text-muted);font-size:13px">Carregando votos nominais…</p>';
+    try {
+      const votos = [];
+      for (let pagina = 1; pagina <= 4; pagina++) {
+        const r = await fetch(PP.CAMARA_API + "/votacoes/" + id + "/votos?itens=200&pagina=" + pagina,
+          { headers: { Accept: "application/json" } });
+        if (!r.ok) throw new Error(r.status);
+        const j = await r.json();
+        votos.push(...j.dados);
+        if (!(j.links || []).some((l) => l.rel === "next")) break;
+      }
+      if (!votos.length) {
+        alvo.innerHTML = "<h3>Placar por partido</h3><p style='color:var(--text-muted);font-size:13.5px'>" +
+          "Esta votação foi <b>simbólica</b> (sem registro nominal de votos) — comum em matérias consensuais. " +
+          "Escolha outra votação da lista.</p>";
+        return;
+      }
+
+      // agrega por partido × tipo de voto
+      const TIPOS = ["Sim", "Não", "Abstenção", "Outros"];
+      const porPartido = {};
+      votos.forEach((v) => {
+        const p = (v.deputado_ && v.deputado_.siglaPartido) || "—";
+        const t = v.tipoVoto === "Sim" || v.tipoVoto === "Não" || v.tipoVoto === "Abstenção" ? v.tipoVoto : "Outros";
+        porPartido[p] = porPartido[p] || { Sim: 0, "Não": 0, "Abstenção": 0, Outros: 0 };
+        porPartido[p][t]++;
+      });
+      const partidos = Object.keys(porPartido)
+        .sort((a, b) => Object.values(porPartido[b]).reduce((x, y) => x + y, 0) -
+                        Object.values(porPartido[a]).reduce((x, y) => x + y, 0));
+      const totais = TIPOS.map((t) => votos.filter((v) =>
+        (t === "Outros" ? !["Sim", "Não", "Abstenção"].includes(v.tipoVoto) : v.tipoVoto === t)).length);
+
+      alvo.innerHTML = "<h3>Placar por partido</h3>" +
+        '<p class="subtitle" style="white-space:normal">' + desc + "</p>" +
+        '<p style="font-size:14px;margin-bottom:10px">' +
+        '<b style="color:var(--series-2)">Sim: ' + totais[0] + "</b> · " +
+        '<b style="color:var(--series-8)">Não: ' + totais[1] + "</b> · " +
+        "Abstenções: " + totais[2] + " · Outros (obstrução/art. 17): " + totais[3] +
+        " · Votantes: " + votos.length + "</p>" +
+        '<div class="chart-box tall"><canvas id="vot-chart"></canvas></div>' +
+        '<p class="note">Fonte: API de Dados Abertos da Câmara — votos nominais do Plenário. ' +
+        '"Outros" agrega obstrução e presenças sem voto (art. 17 do regimento).</p>';
+
+      const CORES = { Sim: "#008300", "Não": "#e66767", "Abstenção": "#c98500", Outros: "#898781" };
+      PP.desenhar("vot-chart", {
+        type: "bar",
+        data: {
+          labels: partidos,
+          datasets: TIPOS.map((t) => ({
+            label: t, data: partidos.map((p) => porPartido[p][t]),
+            backgroundColor: CORES[t], borderColor: PP.TEMA.surface, borderWidth: 1
+          }))
+        },
+        options: {
+          indexAxis: "y", maintainAspectRatio: false,
+          interaction: { mode: "index", axis: "y", intersect: false },
+          plugins: { legend: { display: true } },
+          scales: {
+            x: { stacked: true, grid: { color: PP.TEMA.grid }, border: { display: false },
+                 ticks: { color: PP.TEMA.muted }, title: { display: true, text: "Votos", color: PP.TEMA.muted } },
+            y: { stacked: true, grid: { display: false }, border: { color: PP.TEMA.baseline },
+                 ticks: { color: PP.TEMA.ink2, autoSkip: false, font: { size: 11 } } }
+          }
+        }
+      });
+    } catch {
+      alvo.innerHTML = '<h3>Placar por partido</h3><p style="color:var(--text-muted);font-size:13px">' +
+        "Não foi possível carregar os votos (sem conexão com a API da Câmara).</p>";
+    }
+  }
+
   /* ---------------- init ---------------- */
   function init() {
     renderPoderes();
@@ -139,6 +241,7 @@ PP.governo = (function () {
     $("dep-buscar").addEventListener("click", buscarDeputados);
     $("dep-busca").addEventListener("keydown", (ev) => { if (ev.key === "Enter") buscarDeputados(); });
     buscarDeputados(); // primeira carga (lista alfabética)
+    listarVotacoes();
   }
 
   return { init };

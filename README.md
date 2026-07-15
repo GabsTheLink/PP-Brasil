@@ -28,9 +28,9 @@ python3 -m http.server 8080
 |---|---|
 | **Visão Geral** | Painel-síntese: partidos, eleitorado, Congresso, PIB×IPCA e composição da Câmara |
 | **Sistema Político** | Três Poderes, funções essenciais à Justiça, regras eleitorais (quociente, cláusula de barreira, federações), federalismo |
-| **Governo & Dados** | Composição atual dos três Poderes (Presidência e ministérios, mesas da Câmara/Senado, os 11 ministros do STF), conector ao vivo da API da Câmara (deputados + cota parlamentar) e 16 conectores oficiais: Portal da Transparência (gastos, emendas), SIGA Brasil, CEAPS, DivulgaCandContas, DataJud, SIDRA e mais |
+| **Governo & Dados** | Composição atual dos três Poderes (Presidência e ministérios, mesas da Câmara/Senado, os 11 ministros do STF), conectores ao vivo da API da Câmara — busca de deputados + cota parlamentar e **votações nominais do Plenário com placar por partido** — e 16 conectores oficiais: Portal da Transparência (gastos, emendas), SIGA Brasil, CEAPS, DivulgaCandContas, DataJud, SIDRA e mais |
 | **Partidos** | Ficha completa dos 29 partidos registrados no TSE: origem, trajetória, ideologia, dirigentes, bancadas, filiados, federações e links para site oficial, estatuto/registro no TSE e referência |
-| **Mapa Territorial** | Coroplético com as **fronteiras geográficas reais** dos 27 estados (embarcadas, offline) + modo interativo Leaflet/OpenStreetMap com zoom e popups; dossiê por estado e ranking |
+| **Mapa Territorial** | Coroplético com as **fronteiras geográficas reais** dos 27 estados (embarcadas, offline) + modo interativo Leaflet/OpenStreetMap com zoom e popups, incluindo **camada de municípios** (malha IBGE por estado, com população do Censo 2022 via API SIDRA ao clicar); dossiê por estado e ranking |
 | **Economia** | Séries 2003–2024 (PIB, IPCA, Selic, câmbio, desemprego, dívida, salário mínimo), médias por governo e indicadores ao vivo via API do BCB |
 | **Análise de Dados** | Construtor de gráficos, comparador de estados, correlação & dispersão, ranking regional, matriz de correlação e simulador didático de impacto de políticas públicas — com exportação CSV |
 | **História** | Linha do tempo da Colônia à Nova República e galeria de presidentes |

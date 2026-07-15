@@ -114,6 +114,12 @@
             <div class="map-legend" id="map-legend"></div>
           </div>
           <div class="card" id="map-leaflet-card" style="display:none">
+            <div class="filter-row">
+              <div class="field">
+                <label for="map-muni-uf">Camada de municípios (malha IBGE por estado)</label>
+                <select id="map-muni-uf"></select>
+              </div>
+            </div>
             <div id="map-leaflet" style="height:520px;border-radius:8px"></div>
             <p class="note" id="map-leaflet-status">Carregando mapa interativo…</p>
           </div>
@@ -272,6 +278,13 @@
         </div>
         <div id="dep-lista"></div>
         <div class="card" id="dep-despesas" style="display:none;margin-top:14px;background:var(--surface-2)"></div>
+      </div>
+
+      <div class="card" style="margin-top:14px">
+        <h3>🗳 Votações nominais recentes — Plenário da Câmara</h3>
+        <p class="subtitle">As últimas votações registradas, direto da API oficial. Clique numa votação nominal para ver o placar partido a partido.</p>
+        <div id="vot-lista"></div>
+        <div class="card" id="vot-resultado" style="display:none;margin-top:14px;background:var(--surface-2)"></div>
       </div>
 
       <div class="page-head" style="margin-top:26px"><h1 style="font-size:18px">Conectores oficiais de transparência</h1></div>

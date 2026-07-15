@@ -26,6 +26,7 @@ PP.mapa = (function () {
   let ufSelecionada = null;
   let modo = "svg";               // "svg" | "leaflet"
   let leafletMap = null, leafletLayer = null, leafletGeo = null, leafletErro = false;
+  let muniLayer = null, muniNomes = {};
 
   const $ = (id) => document.getElementById(id);
   const porUF = () => Object.fromEntries(PP.ESTADOS.map((e) => [e.uf, e]));
@@ -136,6 +137,60 @@ PP.mapa = (function () {
     $("map-leaflet-status").textContent = "Malha oficial do IBGE sobreposta ao OpenStreetMap — clique num estado para o dossiê; role para dar zoom.";
   }
 
+  /* ---------- camada de municípios (malha IBGE por UF) ---------- */
+  function carregarMunicipios(uf) {
+    if (!leafletMap) return;
+    if (muniLayer) { muniLayer.remove(); muniLayer = null; }
+    if (!uf) {
+      leafletMap.setView([-14.5, -53], 4);
+      if (leafletLayer) leafletLayer.setStyle({ fillOpacity: 0.72 });
+      $("map-leaflet-status").textContent = "Camada municipal desativada — exibindo estados.";
+      return;
+    }
+    $("map-leaflet-status").textContent = "Baixando a malha dos municípios de " + uf + " (IBGE)…";
+    Promise.all([
+      fetch("https://servicodados.ibge.gov.br/api/v3/malhas/estados/" + uf +
+            "?formato=application/vnd.geo+json&qualidade=minima&intrarregiao=municipio")
+        .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }),
+      fetch("https://servicodados.ibge.gov.br/api/v1/localidades/estados/" + uf + "/municipios")
+        .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    ]).then(([gj, nomes]) => {
+      muniNomes = Object.fromEntries(nomes.map((m) => [String(m.id), m.nome]));
+      if (leafletLayer) leafletLayer.setStyle({ fillOpacity: 0.08 }); // deixa o OSM aparecer
+      muniLayer = L.geoJSON(gj, {
+        style: { color: "#c98500", weight: 1, fillColor: "#3987e5", fillOpacity: 0.06 },
+        onEachFeature: (f, layer) => {
+          const cod = String(f.properties.codarea);
+          const nome = muniNomes[cod] || "Município " + cod;
+          layer.bindPopup("<b>" + nome + " (" + uf + ")</b><br>Código IBGE: " + cod +
+            '<br><span class="muni-pop">Buscando população (Censo 2022)…</span>');
+          layer.on("popupopen", (ev) => {
+            fetch("https://servicodados.ibge.gov.br/api/v3/agregados/4714/periodos/2022/variaveis/93?localidades=N6[" + cod + "]")
+              .then((r) => r.json())
+              .then((j) => {
+                const serie = j[0].resultados[0].series[0].serie;
+                const pop = parseInt(Object.values(serie)[0], 10);
+                const el = ev.popup.getElement().querySelector(".muni-pop");
+                if (el) el.textContent = "População (Censo 2022): " + pop.toLocaleString("pt-BR") + " hab.";
+              })
+              .catch(() => {
+                const el = ev.popup.getElement().querySelector(".muni-pop");
+                if (el) el.textContent = "População indisponível (sem conexão com a API SIDRA).";
+              });
+          });
+          layer.on("mouseover", () => layer.setStyle({ weight: 2.2, fillOpacity: 0.25 }));
+          layer.on("mouseout", () => layer.setStyle({ weight: 1, fillOpacity: 0.06 }));
+        }
+      }).addTo(leafletMap);
+      leafletMap.fitBounds(muniLayer.getBounds(), { padding: [10, 10] });
+      $("map-leaflet-status").textContent = Object.keys(muniNomes).length +
+        " municípios de " + uf + " carregados — clique num município para nome e população (Censo 2022).";
+    }).catch(() => {
+      $("map-leaflet-status").textContent =
+        "Não foi possível baixar a malha municipal de " + uf + " (a API do IBGE exige conexão).";
+    });
+  }
+
   function trocarModo(novo) {
     modo = novo;
     document.querySelectorAll("#map-modo .chip").forEach((c) =>
@@ -218,6 +273,11 @@ PP.mapa = (function () {
 
     document.querySelectorAll("#map-modo .chip").forEach((c) =>
       c.addEventListener("click", () => trocarModo(c.dataset.modo)));
+
+    const selMuni = $("map-muni-uf");
+    selMuni.innerHTML = '<option value="">— oculta —</option>' +
+      PP.ESTADOS.map((e) => '<option value="' + e.uf + '">' + e.nome + " (" + e.uf + ")</option>").join("");
+    selMuni.addEventListener("change", () => carregarMunicipios(selMuni.value));
 
     renderTudo();
   }
